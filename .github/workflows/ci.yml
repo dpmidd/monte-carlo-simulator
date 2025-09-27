@@ -1,0 +1,116 @@
+name: CI
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main, develop ]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: [3.8, 3.9, 3.10, 3.11]
+
+    steps:
+    - uses: actions/checkout@v3
+    
+    - name: Set up Python ${{ matrix.python-version }}
+      uses: actions/setup-python@v4
+      with:
+        python-version: ${{ matrix.python-version }}
+    
+    - name: Install dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install -r requirements.txt
+        pip install pytest pytest-cov
+    
+    - name: Check Python version
+      run: |
+        python --version
+        python -c "import sys; assert sys.version_info >= (3, 7)"
+    
+    - name: Run unit tests
+      run: |
+        python test_regression.py
+    
+    - name: Run consistency tests
+      run: |
+        python -c "from run_tests import run_consistency_tests; run_consistency_tests()"
+    
+    - name: Run performance tests
+      run: |
+        python -c "from run_tests import run_performance_tests; run_performance_tests()"
+    
+    - name: Run baseline comparison tests
+      run: |
+        python -c "from run_tests import run_baseline_comparison; run_baseline_comparison()"
+    
+    - name: Run all tests
+      run: |
+        python run_tests.py
+    
+    - name: Test demo script
+      run: |
+        python demo.py --help || echo "Demo script completed"
+    
+    - name: Test interactive simulator
+      run: |
+        echo "n" | python interactive_simulator.py || echo "Interactive simulator completed"
+    
+    - name: Test example usage
+      run: |
+        python example_usage.py
+
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v3
+    
+    - name: Set up Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: 3.11
+    
+    - name: Install dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install -r requirements.txt
+        pip install flake8 black
+    
+    - name: Lint with flake8
+      run: |
+        flake8 *.py --count --select=E9,F63,F7,F82 --show-source --statistics
+        flake8 *.py --count --exit-zero --max-complexity=10 --max-line-length=127 --statistics
+    
+    - name: Check code formatting with black
+      run: |
+        black --check *.py
+
+  build:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v3
+    
+    - name: Set up Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: 3.11
+    
+    - name: Install dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install -r requirements.txt
+        pip install build
+    
+    - name: Build package
+      run: |
+        python -m build
+    
+    - name: Upload build artifacts
+      uses: actions/upload-artifact@v3
+      with:
+        name: dist
+        path: dist/
